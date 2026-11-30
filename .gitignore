@@ -1,0 +1,6 @@
+*.img
+*.qcow2
+*.ISO
+*.ppm
+qemu.mon
+__pycache__/
