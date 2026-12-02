@@ -16,6 +16,14 @@
 
 ---
 
+## Support
+
+I’m not involved with any cryptocurrency, token, or memecoin using Elijah’s name. I haven’t created or endorsed any of them.
+
+Since people have asked about donations, the only official way to support my work financially is through [GitHub Sponsors](https://github.com/sponsors/veriepicc).
+
+---
+
 ## Model
 
 | | |
