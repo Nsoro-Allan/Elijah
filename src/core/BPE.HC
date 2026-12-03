@@ -146,19 +146,32 @@ I64 BpeLoad(BpeTok *tok, U8 *path) {
   U8 *buf = FileRead(path, &sz);
   U8 *p, *ns;
   if (!buf) return -1;
-  p = buf;
-  BpeInitBase(tok);
-  MemCpy(&vs, p, sizeof(I64)); p += sizeof(I64);
-  MemCpy(&nm, p, sizeof(I64)); p += sizeof(I64);
-  MemCpy(tok->merges, p, nm * sizeof(BpeMerge));
+  if (sz<2*sizeof(I64)) { Free(buf); return -1; }
+  p=buf;
+  MemCpy(&vs,p,sizeof(I64)); p+=sizeof(I64);
+  MemCpy(&nm,p,sizeof(I64)); p+=sizeof(I64);
+  if (vs<256 || vs>ELIJAH_VOCAB || nm!=vs-256 ||
+      sz!=2*sizeof(I64)+nm*sizeof(BpeMerge)) {
+    Free(buf);
+    return -1;
+  }
+  MemCpy(tok->merges,p,nm*sizeof(BpeMerge));
   Free(buf);
-  tok->num_merges = nm;
+  BpeInitBase(tok);
   for (m = 0; m < nm; m++) {
     l = tok->merges[m].left;
     r = tok->merges[m].right;
     nid = tok->merges[m].id;
+    if (nid!=tok->vocab_size || l<0 || l>=nid || r<0 || r>=nid) {
+      BpeFree(tok);
+      return -1;
+    }
     l1 = tok->tok_len[l];
     l2 = tok->tok_len[r];
+    if (l1+l2>65536) {
+      BpeFree(tok);
+      return -1;
+    }
     ns = MAlloc(l1 + l2 + 1);
     MemCpy(ns, tok->tok_str[l], l1);
     MemCpy(ns + l1, tok->tok_str[r], l2);
@@ -167,6 +180,7 @@ I64 BpeLoad(BpeTok *tok, U8 *path) {
     tok->tok_len[nid] = l1 + l2;
     tok->vocab_size++;
   }
+  tok->num_merges=nm;
   return 0;
 }
 

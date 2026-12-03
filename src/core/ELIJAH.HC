@@ -75,8 +75,17 @@ class ElijahAct {
   F64 *swiglu;
   F64 *mlp_out;
   F64 *logits;
+  Bool fast_kv;
   F64 *l_k[ELIJAH_LAYERS];
   F64 *l_v[ELIJAH_LAYERS];
+  I8 *hq_k[ELIJAH_LAYERS];
+  I8 *hq_v[ELIJAH_LAYERS];
+  F64 *hq_ks[ELIJAH_LAYERS];
+  F64 *hq_vs[ELIJAH_LAYERS];
+  I16 *hq_input;
+  I32 *hq_dot;
+  F64 *hq_key;
+  F64 *hq_val;
 };
 
 #endif

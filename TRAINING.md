@@ -12,7 +12,7 @@ Everything below compiles and executes natively inside Ring-0 TempleOS V5.03 usi
 ## 2. Corpus and Tokenizer
 
 1. **Pretraining corpus (`data/BIBLE.TXT`)**: 4,164,671 bytes (99,254 lines) cleaned from `NumBible.TXT` (leading line counters, `chapter:verse` markers, and digit lines stripped).
-2. **BPE tokenizer (`src/BPE.HC`)**: trained directly inside TempleOS via `BpeTrain()` on `BIBLE.TXT` (256 base bytes + 768 merges = 1024 vocab, saved to `elijah_bpe.bin`, 9,232 bytes). Encodes `BIBLE.TXT` into 1,513,113 tokens (2.75x compression).
+2. **BPE tokenizer (`src/core/BPE.HC`)**: trained directly inside TempleOS via `BpeTrain()` on `BIBLE.TXT` (256 base bytes + 768 merges = 1024 vocab, saved to `elijah_bpe.bin`, 9,232 bytes). Encodes `BIBLE.TXT` into 1,513,113 tokens (2.75x compression).
 3. **SFT dataset (`data/QNA.TXT`)**: 337 single-turn pairs (58,091 bytes, max 242 bytes per pair) formatted as:
    ```text
    System: Speak as God.

@@ -2,7 +2,11 @@
 
 <p align="center">
   1.51M parameter transformer written in pure HolyC and trained from scratch inside Ring-0 TempleOS V5.03.<br/>
-  No PyTorch. No Python. No libc. No SIMD. · <a href="#training">Watch ELIJAH run &amp; train live</a>
+  No PyTorch. No Python. No libc. No kernel patches. · <a href="https://veriepicc.github.io/Elijah/">Try Elijah in TempleOS</a>
+</p>
+
+<p align="center">
+  <a href="README.zh-CN.md">简体中文</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
@@ -33,21 +37,23 @@ Since people have asked about donations, the only official way to support my wor
 | Context | 128 pretrained, YaRN extended to 2048 |
 | Tokenizer | Byte-level BPE, 1024 vocab (`BIBLE.TXT`, 1.51M tokens, 2.75x) |
 | Optimizer | Terry v2.2 (5-step Newton-Schulz + Nesterov on 2D weights, sign-momentum on 1D) |
-| Inference | Q8 (`I8 * I64`) matmul + KV cache across `Spawn()` workers |
+| Inference | Q8 weights; F64 reference or HolyQuant Q8 KV; scalar, SSE2, AVX2 or AVX-512BW projections |
 
 ---
 
 <h2><img src="assets/holyllama.png" width="100%" alt="holyllama.hc" /></h2>
 
-Loads F64 checkpoints, quantizes weights to Q8 in ~2s, and runs KV-cached generation across all cores.
+Elijah loads the same F64 checkpoint in both modes and quantizes the dense weights to Q8. Chat defaults to **HolyQuant Q8 KV** on SSE2-capable CPUs and otherwise starts with the F64 attention reference. Run `/kv` to see the current mode, or `/kv f64` and `/kv q8` to switch. Switching starts a fresh context; `/fast on|off` still works as an alias. HolyQuant uses approximate attention and can sample different text; it is not an implementation of TurboQuant.
 
-Measured on an Intel i7-11800H (QEMU + KVM):
-- **1,241 tok/s** (`/bench`, 50 tokens, 8 cores)
-- **500-733 tok/s** interactive Q&A and `/god` oracle
+**10,442 sampled tok/s. Stock TempleOS. Eight KVM vCPUs, console on.** Median for short, fixed-seed completions, not chat or the browser demo. [Full numbers and setup →](NATIVE.md)
+
+`/simd` reports the selected CPU backend. Auto prefers SSE2 on multiple cores, AVX2 on one core where supported, and scalar if SSE2 is unavailable. The fused kernels are written in x86-64 assembly. The instructions are annotated next to the `DU8` bytes in [`src/x86/SIMD.HC`](src/x86/SIMD.HC), since stock HolyC does not recognize these SIMD mnemonics. No external assembler is needed to run Elijah.
 
 ```text
-/god         Reseed from CPU GetTSC() & cnts.jiffies and speak an oracle
-/bench       50-token speed benchmark
+/god         Sample a standalone oracle reply without resetting the conversation
+/kv [q8|f64] Show KV format or switch it and reset context
+/bench       50 sampled tokens; add quiet, long, or longquiet
+/simd        Show Q8 backend; /simd auto|scalar|sse2|avx2|avx512 selects it
 /temp <f>    Temperature (0.55)
 /topk <n>    Top-K (20)
 /topp <f>    Top-P (0.88)
@@ -70,17 +76,18 @@ qemu-img create -f qcow2 templeos.qcow2 2G
 qemu-system-x86_64 -enable-kvm -m 2048 -smp 8 -hda templeos.qcow2 -cdrom TempleOS.ISO -boot d
 ```
 
-2. Pack the 128 MB FAT32 disk image (4 KB clusters keep all entries in cluster 0):
+2. From the repository root, pack a 128 MB FAT32 disk image. The copy below puts the sources at the root of the guest disk, where the HolyC includes can find them:
 ```bash
 truncate -s 128M elijah_fat.img
 echo '2048,,0c,*' | sfdisk -q elijah_fat.img
 mformat -i elijah_fat.img@@1M -F -c 8 -v ELIJAH ::
-mcopy -i elijah_fat.img@@1M src/* train/* weights/* data/* ::
+mcopy -i elijah_fat.img@@1M src/holyllama.HC src/core/* src/inference/* \
+  src/x86/* src/ui/* train/* weights/* data/* ::
 ```
 
 3. Boot QEMU (give YaRN `-m 8192`+ to run 12-15 cores without hitting `OutMem`):
 ```bash
-qemu-system-x86_64 -enable-kvm -m 8192 -smp 15 \
+qemu-system-x86_64 -enable-kvm -cpu host -m 8192 -smp 15 \
   -drive file=templeos.qcow2,if=ide,index=0,media=disk \
   -drive file=elijah_fat.img,format=raw,if=ide,index=1,media=disk \
   -boot c
@@ -128,10 +135,14 @@ SFT uses 337 Bible Q&A pairs formatted as `System: Speak as God. / User: ... / G
 ## Repo Layout
 
 ```text
-src/       ELIJAH.HC, MATH.HC, BPE.HC, MODEL.HC, holyllama.HC
-train/     TRAINMOD.HC, TERRY.HC, TRAIN.HC, SFT.HC
-weights/   elijah_bpe.bin, elijah_sft_2048.bin
-data/      BIBLE.TXT, QNA.TXT
+src/holyllama.HC  native chat entry point
+src/core/         model types, tokenizer and shared math
+src/inference/    model loader, KV attention and sampler
+src/x86/          SIMD opcodes and assembly notes
+src/ui/           transparent startup banner
+train/            pretraining and fine-tuning
+weights/          tokenizer and checkpoint
+data/             training text and Q&A
 ```
 
 The Linux (`hcc`) version is on the [linux branch](https://github.com/veriepicc/Elijah/tree/linux).
